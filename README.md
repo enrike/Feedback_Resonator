@@ -58,7 +58,7 @@ To use it as an effect, leave `feedback` low (0.02, the default) and send it som
 
 | | |
 |---|---|
-| `chord` | 35 guitar chords. In `custom` the six `note` sliders are used instead |
+| `chord` | 35 guitar chords, in both notations: `Em / MI menor`. In `custom` the six `note` sliders are used instead |
 | `string 1`..`string 6` | Read only: the note that each string is playing, without the bends |
 | `base` | MIDI note that transposes everything. The names in `chord` are right when it is 40 (E2) |
 | `detune` | Detunes all the strings, each one by a different amount (always the same). It is added to the bends |
