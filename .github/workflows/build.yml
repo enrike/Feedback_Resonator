@@ -1,0 +1,29 @@
+# Builds the Feedback Resonator LV2/VST3 for Linux, macOS and Windows.
+# Download the result from the "Artifacts" section of each run.
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build
+      - run: cmake --build build --config Release --parallel
+      # tar keeps the permissions and the structure of the bundles
+      - run: tar -czf FeedbackResonator-${{ runner.os }}.tar.gz -C build/bin FeedbackResonator.lv2 FeedbackResonator.vst3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FeedbackResonator-${{ runner.os }}
+          path: FeedbackResonator-${{ runner.os }}.tar.gz
+          if-no-files-found: error
