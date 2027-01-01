@@ -46,6 +46,28 @@ static const struct { const char* name; int notes[feedbackresonator::kStrings]; 
 };
 constexpr int kChordCount = sizeof(kChords) / sizeof(kChords[0]);
 
+// The same scales as Shell and the other ixi apps (PitchGrid.h in https://github.com/enrike/Shell): name, number of notes
+// and semitones above the root, which here is "base". New ones go at the end
+static const struct { const char* name; int count; float steps[12]; } kScales[] = {
+    { "Chromatic",        12, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } },
+    { "Major",             7, { 0, 2, 4, 5, 7, 9, 11 } },
+    { "Minor",             7, { 0, 2, 3, 5, 7, 8, 10 } },
+    { "Dorian",            7, { 0, 2, 3, 5, 7, 9, 10 } },
+    { "Lydian",            7, { 0, 2, 4, 6, 7, 9, 11 } },
+    { "Pentatonic",        5, { 0, 2, 4, 7, 9 } },
+    { "Minor pentatonic",  5, { 0, 3, 5, 7, 10 } },
+    { "Hirajoshi",         5, { 0, 2, 3, 7, 8 } },
+    { "Whole tone",        6, { 0, 2, 4, 6, 8, 10 } },
+    { "Phrygian",          7, { 0, 1, 3, 5, 7, 8, 10 } },
+    { "Spanish",           7, { 0, 1, 4, 5, 7, 8, 10 } },
+    { "Harmonic minor",    7, { 0, 2, 3, 5, 7, 8, 11 } },
+    { "Pelog",             5, { 0, 1.2f, 2.7f, 6.7f, 7.85f } },
+    { "Iwato",             5, { 0, 1, 5, 6, 10 } },
+    { "Bhairav",           7, { 0, 1, 4, 5, 7, 8, 11 } },
+    { "Diminished",        8, { 0, 1, 3, 4, 6, 7, 9, 10 } },
+};
+constexpr int kScaleCount = sizeof(kScales) / sizeof(kScales[0]);
+
 // How far "detune" takes each string, all different so that no two move together
 static const float kDetune[feedbackresonator::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1.f, 0.7f };
 
@@ -59,7 +81,8 @@ enum {
     kBase = kString1 + feedbackresonator::kStrings, kDetuneAmount, kScramble,
     kNote1,                               // one for each string
     kBend1 = kNote1 + feedbackresonator::kStrings, // the same
-    kCount = kBend1 + feedbackresonator::kStrings
+    kScale = kBend1 + feedbackresonator::kStrings,
+    kCount
 };
 
 // Hosts that know about groups show each one separately. Some sort them by symbol, hence the numbers
@@ -101,6 +124,7 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "bend 4",   "bend4",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "bend 5",   "bend5",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "bend 6",   "bend6",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "scale",    "scale",    "",   0.f,    kScaleCount, 0.f, kParameterIsInteger }, // 0 is off
 };
 
 class FeedbackResonatorPlugin : public Plugin {
@@ -125,13 +149,15 @@ protected:
         p.symbol = kParams[i].symbol;
         p.unit = kParams[i].unit;
         p.ranges = ParameterRanges(kParams[i].def, kParams[i].min, kParams[i].max);
-        p.groupId = i < kChord ? kGroupFeedback : i < kNote1 ? kGroupChord : i < kBend1 ? kGroupNotes : kGroupBends;
-        if (i == kChord) { // shown as a menu
-            ParameterEnumerationValue* const names = new ParameterEnumerationValue[kChordCount + 1];
-            names[0] = ParameterEnumerationValue(0.f, "custom");
-            for (int c = 0; c < kChordCount; ++c) names[c + 1] = ParameterEnumerationValue(float(c + 1), kChords[c].name);
+        p.groupId = i < kChord ? kGroupFeedback : i < kNote1 || i == kScale ? kGroupChord : i < kBend1 ? kGroupNotes : kGroupBends;
+        if (i == kChord || i == kScale) { // shown as a menu
+            const int count = 1 + (i == kChord ? kChordCount : kScaleCount);
+            ParameterEnumerationValue* const names = new ParameterEnumerationValue[count];
+            names[0] = ParameterEnumerationValue(0.f, i == kChord ? "custom" : "off");
+            for (int n = 1; n < count; ++n)
+                names[n] = ParameterEnumerationValue(float(n), i == kChord ? kChords[n - 1].name : kScales[n - 1].name);
             p.enumValues.values = names; // DPF deletes it
-            p.enumValues.count = kChordCount + 1;
+            p.enumValues.count = uint8_t(count);
             p.enumValues.restrictedMode = true;
         }
         if (isString) { // shown as note names
@@ -172,7 +198,7 @@ protected:
         case kScramble: if ((v > 0.5f) != (previous > 0.5f)) engine.scramble(); break; // on and off: not all the hosts release it
         case kBase:     p.base = v; break;
         case kTame:     p.tame = v; break;
-        default:        updateChord(); break; // chord, detune, notes and bends
+        default:        updateChord(); break; // chord, scale, detune, notes and bends
         }
     }
 
@@ -192,8 +218,9 @@ protected:
         for (uint32_t e = 0; e < midiCount; ++e) {
             if (midi[e].size != 3 || (midi[e].data[0] & 0xF0) != 0x90 || midi[e].data[2] == 0) continue;
             runUntil(std::min(midi[e].frame, frames));
-            // a note transposes the chord, as in Feedback1.sc, until another note or a change of "base"
-            engine.params.base = float(midi[e].data[1] - note(0));
+            // a note transposes the chord, as in Feedback1.sc, until another note or a change of "base".
+            // With a scale it is the root, whatever the chord, so that it chooses the key
+            engine.params.base = midi[e].data[1] - (values[kScale] > 0.5f ? 0.f : note(0));
         }
         runUntil(frames);
     }
@@ -202,10 +229,21 @@ private:
     feedbackresonator::Engine engine;
     float values[kCount] = {};
 
-    // without bend: from the chord menu or, if it is in custom, from the sliders
-    int note(int string) const {
-        const int chord = int(std::lround(values[kChord]));
-        return chord > 0 && chord <= kChordCount ? kChords[chord - 1].notes[string] : int(std::lround(values[kNote1 + string]));
+    // nearest note of the scale, the upper one if there are two
+    static float snap(float note, int scale) {
+        float best = -1000.f;
+        for (int octave = int(std::floor(note / 12.f)) - 1, last = octave + 2; octave <= last; ++octave)
+            for (int k = 0; k < kScales[scale].count; ++k) {
+                const float candidate = octave * 12.f + kScales[scale].steps[k];
+                if (std::abs(candidate - note) <= std::abs(best - note)) best = candidate;
+            }
+        return best;
+    }
+    // semitones above base, without bend: from the chord menu or, if it is in custom, from the sliders
+    float note(int string) const {
+        const int chord = int(std::lround(values[kChord])), scale = int(std::lround(values[kScale]));
+        const float n = chord > 0 && chord <= kChordCount ? float(kChords[chord - 1].notes[string]) : std::round(values[kNote1 + string]);
+        return scale > 0 && scale <= kScaleCount ? snap(n, scale - 1) : n;
     }
     void updateChord() {
         for (int s = 0; s < feedbackresonator::kStrings; ++s)

@@ -63,13 +63,23 @@ To use it as an effect, leave `feedback` low (0.02, the default) and send it som
 | `base` | MIDI note that transposes everything. The names in `chord` are right when it is 40 (E2) |
 | `detune` | Detunes all the strings, each one by a different amount (always the same). It is added to the bends |
 | `scramble` | Shuffles the chord among the strings each time it is pressed, on or off. The order is not saved |
+| `scale` | Moves each string to the nearest note of a scale, with `base` as its root. See [below](#playing-in-a-key) |
 
-**Notes**: semitones above `base` for each string, when `chord` is in `custom`.
+**Notes**: semitones above `base` for each string, when `chord` is in `custom`. If there is a `scale` they stick to it.
 
 **Bends**: fine tuning of each string, up to 0.9 semitones. They also work on the chords of the menu.
 
 **MIDI**: a note transposes the chord so that its first string plays that note, until the next one or until `base` is
-moved.
+moved. If there is a `scale`, the note is its root.
+
+## Playing in a key
+
+To go along with a voice or an instrument, set `base` to its tonic (48 is C3, 50 D3, 52 E3...; decimals are allowed if it
+is not tuned to 440 Hz) and choose its `scale`. Any chord of the menu, or any notes, will then stay in that key. The bends
+and `detune` are added afterwards, so leave them at 0 to be exactly in tune.
+
+The scales are those of [Shell](https://github.com/enrike/Shell). There the root is the pitch of each recorded sound, so
+set `base` to the note that was sung or played when recording it.
 
 ## Build
 
@@ -98,7 +108,7 @@ With the same settings it sounds like the original. The differences:
 - There is no loop bus: other effects cannot be inserted into the loop
 - The five reverb times are fixed. In SuperCollider they are random each time the SynthDef is compiled
 - `gain in` is 1 by default, there it is 0
-- `tame`, `dry/wet` and `detune` are new
+- `tame`, `dry/wet`, `detune` and `scale` are new
 - It does not read the `.preset` files, presets are those of the host
 
 The limiter delays the output 20 ms, as in SuperCollider. This is not reported to the host as latency, so that it does
