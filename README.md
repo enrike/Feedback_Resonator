@@ -59,7 +59,7 @@ To use it as an effect, leave `feedback` low (0.02, the default) and send it som
 | | |
 |---|---|
 | `chord` | 35 guitar chords, in both notations: `Em / MI menor`. In `custom` the six `note` sliders are used instead |
-| `string 1`..`string 6` | Read only: the note that each string is playing, without the bends |
+| `string 1`..`string 6` | Read only: the note that each string is playing (`E2 / MI2`), without the bends |
 | `base` | MIDI note that transposes everything. The names in `chord` are right when it is 40 (E2) |
 | `detune` | Detunes all the strings, each one by a different amount (always the same). It is added to the bends |
 | `scramble` | Shuffles the chord among the strings each time it is pressed, on or off. The order is not saved |
@@ -74,9 +74,9 @@ moved. If there is a `scale`, the note is its root.
 
 ## Playing in a key
 
-To go along with a voice or an instrument, set `base` to its tonic (48 is C3, 50 D3, 52 E3...; decimals are allowed if it
-is not tuned to 440 Hz) and choose its `scale`. Any chord of the menu, or any notes, will then stay in that key. The bends
-and `detune` are added afterwards, so leave them at 0 to be exactly in tune.
+To go along with a voice or an instrument, set `base` to its tonic (48 is C3, 50 D3, 52 E3...) and choose its `scale`.
+Any chord of the menu, or any notes, will then stay in that key. The bends and `detune` are added afterwards, so leave
+them at 0 to be exactly in tune. If the voice is not tuned to 440 Hz, adjust `mod`: 0.01 is some 17 cents.
 
 The scales are those of [Shell](https://github.com/enrike/Shell). There the root is the pitch of each recorded sound, so
 set `base` to the note that was sung or played when recording it.

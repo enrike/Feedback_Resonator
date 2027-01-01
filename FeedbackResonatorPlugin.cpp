@@ -110,7 +110,7 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "string 4", "string4",  "",   0.f,    127.f,   55.f,   kParameterIsInteger | kParameterIsOutput },
     { "string 5", "string5",  "",   0.f,    127.f,   59.f,   kParameterIsInteger | kParameterIsOutput },
     { "string 6", "string6",  "",   0.f,    127.f,   64.f,   kParameterIsInteger | kParameterIsOutput },
-    { "base",     "base",     "",   0.f,    100.f,   40.f,   0 },
+    { "base",     "base",     "",   0.f,    100.f,   40.f,   kParameterIsInteger },
     { "detune",   "detune",   "st", 0.f,    0.9f,    0.f,    0 },
     { "scramble", "scramble", "",   0.f,    1.f,     0.f,    kParameterIsBoolean },
     { "note 1",   "note1",    "st", -24.f,  48.f,    0.f,    kParameterIsInteger },
@@ -163,8 +163,12 @@ protected:
         }
         if (isString) { // shown as note names
             static const char* const kNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            static const char* const kSolfege[12] = { "DO", "DO#", "RE", "RE#", "MI", "FA", "FA#", "SOL", "SOL#", "LA", "LA#", "SI" };
             ParameterEnumerationValue* const names = new ParameterEnumerationValue[128];
-            for (int n = 0; n < 128; ++n) names[n] = ParameterEnumerationValue(float(n), String(kNames[n % 12]) + String(n / 12 - 1));
+            for (int n = 0; n < 128; ++n) {
+                const String octave(n / 12 - 1);
+                names[n] = ParameterEnumerationValue(float(n), String(kNames[n % 12]) + octave + " / " + kSolfege[n % 12] + octave);
+            }
             p.enumValues.values = names;
             p.enumValues.count = 128;
             p.enumValues.restrictedMode = true;
@@ -197,7 +201,7 @@ protected:
         case kMix:      p.mix = v; break;
         case kNotch:    p.notch = v > 0.5f; break;
         case kScramble: if ((v > 0.5f) != (previous > 0.5f)) engine.scramble(); break; // on and off: not all the hosts release it
-        case kBase:     p.base = v; break;
+        case kBase:     p.base = std::round(v); break;
         case kTame:     p.tame = v; break;
         default:        updateChord(); break; // chord, scale, detune, notes and bends
         }
